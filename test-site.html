@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Тестовый сервер</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: #0d0d0d;
+            color: #00ff88;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            background: #1a1a1a;
+            padding: 30px;
+            border-radius: 20px;
+            border: 1px solid #00ff88;
+            max-width: 600px;
+            width: 100%;
+            text-align: center;
+        }
+        h1 { font-size: 28px; margin-bottom: 10px; }
+        .sub { color: #888; font-size: 14px; margin-bottom: 20px; }
+        .stat {
+            background: #0d0d0d;
+            padding: 15px;
+            border-radius: 12px;
+            border: 1px solid #222;
+            margin: 10px 0;
+            font-size: 18px;
+        }
+        .stat span { color: #00ff88; font-weight: bold; }
+        .log {
+            background: #0d0d0d;
+            padding: 15px;
+            border-radius: 12px;
+            border: 1px solid #222;
+            margin: 10px 0;
+            font-size: 13px;
+            color: #aaa;
+            max-height: 300px;
+            overflow-y: auto;
+            text-align: left;
+            font-family: 'Courier New', monospace;
+            white-space: pre-wrap;
+        }
+        .status {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 14px;
+            margin-top: 10px;
+        }
+        .status.online { background: #00ff88; color: #0d0d0d; }
+        .status.offline { background: #ff4444; color: #fff; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🟢 Тестовый сервер</h1>
+        <div class="sub">Сайт для проверки нагрузочного тестирования</div>
+
+        <div class="stat">
+            📊 Запросов: <span id="requestCount">0</span>
+        </div>
+
+        <div class="stat">
+            🟢 Статус: <span id="serverStatus" class="status online">Онлайн</span>
+        </div>
+
+        <div class="log" id="logOutput">📋 Логи запросов будут здесь...</div>
+
+        <div style="margin-top: 15px; color: #888; font-size: 12px;">
+            🔄 Страница обновляется автоматически
+        </div>
+    </div>
+
+    <script>
+        // === СЧЁТЧИК ЗАПРОСОВ ===
+        let requestCount = 0;
+
+        // === ИНИЦИАЛИЗАЦИЯ ===
+        function init() {
+            // Загружаем сохранённый счётчик
+            const saved = localStorage.getItem('testSiteRequests');
+            if (saved) {
+                requestCount = parseInt(saved) || 0;
+                document.getElementById('requestCount').textContent = requestCount;
+            }
+
+            // Добавляем лог о запуске
+            addLog('🚀 Сервер запущен');
+
+            // Автообновление каждые 2 секунды
+            setInterval(() => {
+                const saved = localStorage.getItem('testSiteRequests');
+                if (saved) {
+                    const newCount = parseInt(saved) || 0;
+                    if (newCount > requestCount) {
+                        requestCount = newCount;
+                        document.getElementById('requestCount').textContent = requestCount;
+                        addLog(`📥 Получен запрос #${requestCount}`);
+                    }
+                }
+            }, 2000);
+        }
+
+        // === ЛОГГИРОВАНИЕ ===
+        function addLog(message) {
+            const log = document.getElementById('logOutput');
+            const timestamp = new Date().toLocaleTimeString();
+            log.textContent += `[${timestamp}] ${message}\n`;
+            log.scrollTop = log.scrollHeight;
+        }
+
+        // === ОБРАБОТКА ВХОДЯЩИХ ЗАПРОСОВ ===
+        // (сохраняем в localStorage, чтобы счётчик работал)
+        function handleRequest() {
+            requestCount++;
+            localStorage.setItem('testSiteRequests', requestCount.toString());
+            document.getElementById('requestCount').textContent = requestCount;
+            addLog(`📥 Запрос #${requestCount} обработан`);
+            return 'OK';
+        }
+
+        // === ПЕРЕХВАТ FETCH-ЗАПРОСОВ ===
+        // (для демонстрации, что сайт видит запросы)
+        document.addEventListener('DOMContentLoaded', function() {
+            // Перехватываем все fetch-запросы к этому сайту
+            const originalFetch = window.fetch;
+            window.fetch = function(...args) {
+                const url = args[0];
+                if (typeof url === 'string' && url.includes(window.location.host)) {
+                    handleRequest();
+                }
+                return originalFetch.apply(this, args);
+            };
+
+            // Перехватываем XMLHttpRequest
+            const originalXHR = window.XMLHttpRequest;
+            window.XMLHttpRequest = function() {
+                const xhr = new originalXHR();
+                const originalOpen = xhr.open;
+                xhr.open = function(method, url, ...rest) {
+                    if (typeof url === 'string' && url.includes(window.location.host)) {
+                        handleRequest();
+                    }
+                    return originalOpen.call(this, method, url, ...rest);
+                };
+                return xhr;
+            };
+        });
+
+        // === ЗАПУСК ===
+        init();
+
+        // === ОБРАБОТКА ОШИБОК ===
+        window.onerror = function(message) {
+            addLog(`❌ Ошибка: ${message}`);
+        };
+    </script>
+</body>
+  </html>
